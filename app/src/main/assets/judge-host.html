@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>juge</title>
+<script src="audiojudge.js"></script>
+<script type="module">
+import { initJudge, judge, judgeFast } from './judge.js';
+window.judgeB64 = async (id, b64, who, fast) => {
+  let res;
+  try {
+    const bin = atob(b64); const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const bmp = await createImageBitmap(new Blob([u8]));
+    const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+    cv.getContext('2d').drawImage(bmp, 0, 0);
+    res = fast ? await judgeFast(cv) : await judge(cv, who);
+    bmp.close();
+  } catch (e) { res = { blur: true, reason: 'erreur ' + e.message }; }
+  AndroidJudge.result(id, JSON.stringify({ blur: res.blur, reason: res.reason }));
+};
+try { await initJudge('.'); } catch (e) { console.log('init erreur ' + e.message); }
+AndroidJudge.ready();
+</script>
