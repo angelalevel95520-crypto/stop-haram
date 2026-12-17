@@ -11,3 +11,6 @@ Navigateur et protection pour Android : floute les images inappropriees (femmes,
 - Le code source est ici : tout le monde peut le lire et scanner l'APK.
 
 Gratuit. Fait uniquement avec Claude Code.
+
+## Securite
+Voir [SECURITE.md](SECURITE.md) : liste complete des protections et des limites.

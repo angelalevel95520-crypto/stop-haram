@@ -300,9 +300,20 @@ class MainActivity : Activity() {
             loadWithOverviewMode = true
             useWideViewPort = true
             allowFileAccess = false
+            allowContentAccess = false
+            @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setGeolocationEnabled(false)
+            safeBrowsingEnabled = true
+            @Suppress("DEPRECATION") saveFormData = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
         }
+        web.setDownloadListener { _, _, _, _, _ -> }
+        WebView.setWebContentsDebuggingEnabled(false)
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
         web.addJavascriptInterface(PageBridge(), "__bhBridge")
 
         // Le script du bouclier est lancé tout au début de chaque page
@@ -314,11 +325,17 @@ class MainActivity : Activity() {
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val u = request.url
+                var u = request.url
+                if (u.scheme == "http") { u = u.buildUpon().scheme("https").build(); view.loadUrl(u.toString()); return true }
+                if (u.scheme != "https") return true
                 if (isBad(u)) { view.loadDataWithBaseURL(null, BLOCKED_HTML, "text/html", "utf-8", null); return true }
                 val s2 = safeUrl(u)
                 if (s2 != null) { view.loadUrl(s2.toString()); return true }
                 return false
+            }
+            override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
+                handler.cancel()
+                view.loadDataWithBaseURL(null, "<html><body style='font-family:sans-serif;padding:24px'><h2>Site non sûr</h2><p>La connexion à ce site n'est pas sécurisée (certificat invalide). Pour ta protection, la page a été bloquée.</p></body></html>", "text/html", "utf-8", null)
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 if (prefs.getBoolean("ads", true)) {
@@ -343,6 +360,9 @@ class MainActivity : Activity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest) { request.deny() }
+            override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback?) { callback?.invoke(origin, false, false) }
+            override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean = false
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                 customView = view; customCb = callback
                 view.setBackgroundColor(Color.BLACK)
@@ -366,6 +386,9 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = false
+            allowContentAccess = false
+            @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
         }
         judgeWeb.addJavascriptInterface(JudgeBridge(), "AndroidJudge")
         val loader = WebViewAssetLoader.Builder()
@@ -400,9 +423,11 @@ class MainActivity : Activity() {
     inner class PageBridge {
         @JavascriptInterface
         fun getSettings(): String = settingsJson()
+        private fun httpsOk(): Boolean = (web.url ?: "").startsWith("https://")
 
         @JavascriptInterface
         fun judge(pageId: Int, kind: String, payload: String, who: String, pageUrl: String) {
+            if (!pageUrl.startsWith("https://")) return
             io.execute { handle(pageId, kind, payload, who, pageUrl) }
         }
     }
